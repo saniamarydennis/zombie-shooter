@@ -2026,6 +2026,7 @@
   let pointerDown = false;
   let joyActive = false, joyId = null, joyStart = { x: 0, y: 0 }, joyVec = { x: 0, y: 0 };
   let lastUnitTapId = null, lastUnitTapTime = 0;
+  let lastToolCancelTapTime = 0;
 
   function showBanner(title, sub, dur = 3.1) {
     $('bannerTitle').textContent = title;
@@ -4277,7 +4278,9 @@
 
     if (activeTool && BALANCE.DEFENDERS[activeTool]) {
       const def = BALANCE.DEFENDERS[activeTool];
+      const nowMs = performance.now();
       if (canPlaceAt(pointerWorld.x, pointerWorld.y, activeTool)) {
+        lastToolCancelTapTime = 0;
         save.coins -= def.cost;
         const unit = makeDefender(activeTool, pointerWorld.x, pointerWorld.y);
         defenders.push(unit);
@@ -4288,6 +4291,13 @@
         buildToolbarUI();
         if (save.coins < def.cost) setActiveTool(null);
       } else {
+        if ((nowMs - lastToolCancelTapTime) < 420) {
+          lastToolCancelTapTime = 0;
+          setActiveTool(null);
+          addFloatText(pointerWorld.x, pointerWorld.y - 12, 'Cancelled', '#cfd5dc', 12);
+          return;
+        }
+        lastToolCancelTapTime = nowMs;
         addFloatText(pointerWorld.x, pointerWorld.y - 12, save.coins < def.cost ? 'Need more coins!' : 'Cannot place here', '#f38b80', 12);
       }
       return;
@@ -4433,13 +4443,14 @@
       }
     }
     activeTool = (activeTool === key) ? null : key;
+    lastToolCancelTapTime = 0;
     if (activeTool) {
       selectedUnitId = null;
       updateInspector();
       $('placementTip').classList.remove('hidden');
       $('placementTipText').textContent = activeTool === 'rescue'
         ? 'Tap Bitten Human or weakened Specimen to Rescue'
-        : `Tap battlefield to place ${BALANCE.DEFENDERS[activeTool].name}`;
+        : `Tap battlefield to place ${BALANCE.DEFENDERS[activeTool].name} · Double-tap to cancel`;
     } else {
       $('placementTip').classList.add('hidden');
     }
